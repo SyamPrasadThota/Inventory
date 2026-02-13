@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Orders</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: white;
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .top-bar {
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .inventory-button, .cart-button {
+            background-color: #FFD700;
+            color: #333;
+            border: none;
+            padding: 10px 20px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .inventory-button:hover, .cart-button:hover {
+            background-color: #FFC700;
+        }
+
+        .orders-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 30px;
+        }
+
+        .order-card {
+            border: 1px solid #ddd;
+            border-radius: 15px;
+            padding: 30px;
+            background-color: white;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .order-id {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .order-items {
+            font-size: 16px;
+            color: #555;
+            line-height: 1.8;
+            margin-bottom: 10px;
+        }
+
+        .total-items {
+            font-size: 16px;
+            font-weight: bold;
+            color: #333;
+            margin-top: 10px;
+        }
+
+        .order-price {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2ecc71;
+            margin-top: 5px;
+        }
+
+        .order-status {
+            font-size: 16px;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        .order-status.pending {
+            color: #f39c12;
+        }
+
+        .order-status.paid {
+            color: #27ae60;
+        }
+
+        .order-buttons {
+            display: flex;
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .order-button {
+            flex: 1;
+            background-color: #FFD700;
+            color: #333;
+            border: none;
+            padding: 12px 20px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .order-button:hover {
+            background-color: #FFC700;
+        }
+
+        .order-button.non-functional {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .empty-orders {
+            text-align: center;
+            margin-top: 100px;
+            grid-column: 1 / -1;
+        }
+
+        .empty-orders-message {
+            font-size: 24px;
+            color: #999;
+            margin-bottom: 30px;
+        }
+
+        .shop-button {
+            background-color: #FFD700;
+            color: #333;
+            border: none;
+            padding: 15px 40px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .shop-button:hover {
+            background-color: #FFC700;
+        }
+
+        .loading {
+            text-align: center;
+            font-size: 18px;
+            color: #999;
+            margin-top: 50px;
+            grid-column: 1 / -1;
+        }
+    </style>
+</head>
+<body>
+    <div class="top-bar">
+        <button class="inventory-button" onclick="goToInventory()">Inventory</button>
+        <button class="cart-button" onclick="goToCart()">Go to Cart</button>
+    </div>
+
+    <div id="loadingMessage" class="loading">Loading orders...</div>
+
+    <div class="orders-container" id="ordersContainer"></div>
+
+    <script>
+        const API_URL = 'http://localhost:8000';
+        const USER_ID = 'USER001';
+        let pollingInterval;
+
+        async function fetchOrders() {
+            try {
+                const response = await fetch(`${API_URL}/api/orders/${USER_ID}`);
+                const data = await response.json();
+                
+                if (!data || data.length === 0) {
+                    showEmptyOrders();
+                } else {
+                    displayOrders(data);
+                }
+            } catch (error) {
+                console.error('Error fetching orders:', error);
+                showEmptyOrders();
+            }
+        }
+
+        function showEmptyOrders() {
+            document.getElementById('loadingMessage').style.display = 'none';
+            const container = document.getElementById('ordersContainer');
+            container.innerHTML = `
+                <div class="empty-orders">
+                    <div class="empty-orders-message">No orders found</div>
+                    <button class="shop-button" onclick="goToInventory()">Start Shopping</button>
+                </div>
+            `;
+        }
+
+        function displayOrders(orders) {
+            document.getElementById('loadingMessage').style.display = 'none';
+            const container = document.getElementById('ordersContainer');
+            container.innerHTML = '';
+
+            orders.forEach(order => {
+                const itemsList = order.items.map(item => 
+                    `${item.no_of_items} ${item.title}`
+                ).join(', ');
+
+                const totalItems = order.items.reduce((sum, item) => sum + item.no_of_items, 0);
+
+                const isPaid = order.status_of_payment === 'Paid';
+                const statusClass = isPaid ? 'paid' : 'pending';
+
+                const card = document.createElement('div');
+                card.className = 'order-card';
+                card.innerHTML = `
+                    <div class="order-id">Order ID: ${order.order_id}</div>
+                    <div class="order-items">${itemsList}</div>
+                    <div class="total-items">Total Items: ${totalItems}</div>
+                    <div class="order-price">₹${order.total_cost}</div>
+                    <div class="order-status ${statusClass}">Status: ${order.status_of_payment}</div>
+                    <div class="order-buttons">
+                        ${isPaid ? 
+                            `<button class="order-button non-functional" onclick="alert('Track order feature coming soon!')">Track Order</button>` :
+                            `<button class="order-button non-functional" onclick="alert('Payment feature coming soon!')">Payment</button>`
+                        }
+                        <button class="order-button" onclick="cancelOrder('${order.order_id}', ${isPaid})">Cancel Order</button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        async function cancelOrder(orderId, isPaid) {
+            const confirmMessage = isPaid ? 
+                'Are you sure you want to cancel this order? Your money will be returned in 24 hours.' :
+                'Are you sure you want to cancel this order?';
+
+            if (!confirm(confirmMessage)) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/api/orders/cancel/${orderId}`, {
+                    method: 'DELETE'
+                });
+                const data = await response.json();
+                
+                if (data) {
+                    alert(data.message);
+                    fetchOrders();
+                } else {
+                    alert('Failed to cancel order');
+                }
+            } catch (error) {
+                console.error('Error canceling order:', error);
+                alert('Error canceling order');
+            }
+        }
+
+        function goToInventory() {
+            window.location.href = 'inventory.html';
+        }
+
+        function goToCart() {
+            window.location.href = 'cart.html';
+        }
+
+        function startPolling() {
+            fetchOrders();
+            pollingInterval = setInterval(fetchOrders, 2000);
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                if (pollingInterval) {
+                    clearInterval(pollingInterval);
+                }
+            } else {
+                startPolling();
+            }
+        });
+
+        window.addEventListener('beforeunload', () => {
+            if (pollingInterval) {
+                clearInterval(pollingInterval);
+            }
+        });
+
+        startPolling();
+    </script>
+</body>
+</html>

@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventory</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: white;
+            font-family: Arial, sans-serif;
+            padding: 20px;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 30px;
+        }
+
+        .inventory-title {
+            font-size: 28px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex: 1;
+            justify-content: flex-end;
+            margin-left: 50%;
+        }
+
+        .search-box {
+            padding: 10px 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            outline: none;
+            width: 300px;
+        }
+
+        .search-box:focus {
+            border-color: #FFD700;
+        }
+
+        .cart-button {
+            background-color: #FFD700;
+            color: #333;
+            border: none;
+            padding: 10px 20px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .cart-button:hover {
+            background-color: #FFC700;
+        }
+
+        .products-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 30px;
+            max-width: 1400px;
+        }
+
+        .product-card {
+            display: flex;
+            border: 1px solid #ddd;
+            border-radius: 15px;
+            padding: 20px;
+            background-color: white;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            height: 250px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .product-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .product-image-container {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+        }
+
+        .product-image-box {
+            width: 100%;
+            height: 100%;
+            border: 1px solid #eee;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 1cm;
+        }
+
+        .product-image-box img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .product-details {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding-left: 20px;
+        }
+
+        .product-title {
+            font-size: 22px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .product-category {
+            font-size: 14px;
+            color: #888;
+            margin-bottom: 10px;
+            font-style: italic;
+        }
+
+        .product-description {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 15px;
+            line-height: 1.5;
+        }
+
+        .product-price {
+            font-size: 20px;
+            font-weight: bold;
+            color: #2ecc71;
+        }
+
+        .no-products {
+            text-align: center;
+            font-size: 18px;
+            color: #999;
+            margin-top: 50px;
+            grid-column: 1 / -1;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="inventory-title">Inventory</div>
+        <div class="header-right">
+            <input type="text" class="search-box" id="searchBox" placeholder="Search products...">
+            <button class="cart-button" onclick="goToCart()">Go to Cart</button>
+        </div>
+    </div>
+
+    <div class="products-grid" id="productsGrid">
+        <div class="no-products">Loading products...</div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8000';
+        let allProducts = [];
+
+        async function fetchInventory() {
+            try {
+                const response = await fetch(`${API_URL}/api/inventory`);
+                const data = await response.json();
+                allProducts = data || [];
+                displayProducts(allProducts);
+            } catch (error) {
+                console.error('Error fetching inventory:', error);
+                document.getElementById('productsGrid').innerHTML = 
+                    '<div class="no-products">Error loading products</div>';
+            }
+        }
+
+        function displayProducts(products) {
+            const grid = document.getElementById('productsGrid');
+            
+            if (!products || products.length === 0) {
+                grid.innerHTML = '<div class="no-products">No products available</div>';
+                return;
+            }
+
+            grid.innerHTML = products.map(product => `
+                <div class="product-card" onclick="goToProduct('${product.product_id}')">
+                    <div class="product-image-container">
+                        <div class="product-image-box">
+                            <img src="${product.image}" alt="${product.title}">
+                        </div>
+                    </div>
+                    <div class="product-details">
+                        <div class="product-title">${product.title}</div>
+                        <div class="product-category">${product.category || ''}</div>
+                        <div class="product-description">${product.description || ''}</div>
+                        <div class="product-price">₹${product.price}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function goToProduct(productId) {
+            window.location.href = `product.html?id=${productId}`;
+        }
+
+        async function searchProducts(searchText) {
+            if (!searchText.trim()) {
+                displayProducts(allProducts);
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/api/inventory/search/${encodeURIComponent(searchText)}`);
+                const data = await response.json();
+                displayProducts(data || []);
+            } catch (error) {
+                console.error('Error searching products:', error);
+            }
+        }
+
+        document.getElementById('searchBox').addEventListener('input', (e) => {
+            searchProducts(e.target.value);
+        });
+
+        function goToCart() {
+            window.location.href = 'cart.html';
+        }
+
+        fetchInventory();
+    </script>
+</body>
+</html>
